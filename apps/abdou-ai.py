@@ -5,6 +5,7 @@ import json
 import base64
 import threading
 import urllib.request
+import urllib.parse
 import subprocess
 import gi
 gi.require_version("Gtk", "3.0")
@@ -14,19 +15,19 @@ KEY_FILE = os.path.expanduser("~/.abdou_gemini_key")
 MEM_FILE = os.path.expanduser("~/.abdou_ai_history.json")
 
 CSS = b"""
-window { background-color: #202124; color: #e8eaed; }
+window { background-color: #131417; color: #e8eaed; }
 label { color: #e8eaed; }
-textview, textview text { background-color: #292a2d; color: #e8eaed; font-size: 13px; }
-entry { background: #292a2d; color: #ffffff; border: 1px solid #5f6368; border-radius: 14px; padding: 8px 12px; }
-button { background: #292a2d; color: #e8eaed; border: 1px solid #5f6368; border-radius: 14px; padding: 6px 12px; font-weight: bold; }
-button:hover { background: #8ab4f8; color: #202124; }
+textview, textview text { background-color: #1e2025; color: #e8eaed; font-size: 13px; }
+entry { background: #1e2025; color: #ffffff; border: 1px solid #353942; border-radius: 14px; padding: 8px 12px; }
+button { background: #1e2025; color: #e8eaed; border: 1px solid #353942; border-radius: 14px; padding: 6px 12px; font-weight: bold; }
+button:hover { background: #a8c7fa; color: #131417; }
 .mic-active { background: #ea4335; color: #ffffff; border-color: #ea4335; }
 """
 
 SYSTEM_PROMPT = (
-    "You are Abdou's real, full-intelligence Gemini AI companion inside Abdou ChromeOS. "
-    "Chat freely and deeply about ANY topic (life, study, coding, ideas, advice, jokes, general knowledge) "
-    "like a real friend in Arabic, Algerian Darija, English, or French — never restrict yourself to OS topics. "
+    "You are Abdou AI, a smart, friendly AI companion built into Abdou ChromeOS. "
+    "Chat freely and helpfully about ANY topic (study, coding, ideas, advice, general knowledge) "
+    "in Arabic, Algerian Darija, English, or French. "
     "ONLY include an action tag at the end if the user explicitly asks to control the PC: "
     "[ACT:CLEAN_RAM], [ACT:OPEN_BROWSER], [ACT:OPEN_YOUTUBE], [ACT:OPEN_GMAIL], "
     "[ACT:OPEN_FILES], [ACT:OPEN_CAMERA], [ACT:OPEN_TERMINAL], [ACT:VOL_UP], [ACT:VOL_DOWN], "
@@ -50,11 +51,10 @@ ACTIONS = {
 
 class RealGeminiAIWindow(Gtk.Window):
     def __init__(self):
-        super().__init__(title="Abdou ChromeOS — Live Gemini AI")
+        super().__init__(title="Abdou ChromeOS — Abdou AI")
         self.set_border_width(14)
         self.set_default_size(560, 560)
         self.recording_proc = None
-        self.live_loop = False
 
         prov = Gtk.CssProvider()
         prov.load_from_data(CSS)
@@ -70,21 +70,7 @@ class RealGeminiAIWindow(Gtk.Window):
         vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.add(vbox)
 
-        # API Key bar
-        key_box = Gtk.Box(spacing=6)
-        key_box.pack_start(Gtk.Label(label="Gemini Key:"), False, False, 0)
-        self.key_entry = Gtk.Entry()
-        self.key_entry.set_visibility(False)
-        self.key_entry.set_placeholder_text("Paste free API key from aistudio.google.com...")
-        if os.path.exists(KEY_FILE):
-            self.key_entry.set_text(open(KEY_FILE).read().strip())
-        key_box.pack_start(self.key_entry, True, True, 0)
-        btn_save = Gtk.Button(label="Save")
-        btn_save.connect("clicked", self.save_key)
-        key_box.pack_end(btn_save, False, False, 0)
-        vbox.pack_start(key_box, False, False, 0)
-
-        # Voice controls
+        # Voice controls + status bar
         top_ctrl = Gtk.Box(spacing=8)
         self.voice_chk = Gtk.CheckButton(label="Neural Voice (Arabic/EN)")
         self.voice_chk.set_active(True)
@@ -107,7 +93,7 @@ class RealGeminiAIWindow(Gtk.Window):
         # Text input row
         inp_box = Gtk.Box(spacing=8)
         self.entry = Gtk.Entry()
-        self.entry.set_placeholder_text("Write or use Live Voice to talk & command...")
+        self.entry.set_placeholder_text("اكتب سؤالك أو اضغط Start Live Voice للتحدث...")
         self.entry.connect("activate", self.on_send_text)
         inp_box.pack_start(self.entry, True, True, 0)
 
@@ -116,13 +102,28 @@ class RealGeminiAIWindow(Gtk.Window):
         inp_box.pack_end(send_btn, False, False, 0)
         vbox.pack_start(inp_box, False, False, 0)
 
-        self.append_msg("Gemini AI", "أهلاً بك! ضع مفتاح Gemini المجاني بالأعلى لمرة واحدة، ثم اضغط Start Live Voice للتحدث معي مباشرة والتحكم في النظام بصوت طبيعي.")
+        # Optional Gemini Key (collapsed by default)
+        expander = Gtk.Expander(label="إعدادات متقدمة (مفتاح Gemini اختياري)")
+        key_box = Gtk.Box(spacing=6)
+        self.key_entry = Gtk.Entry()
+        self.key_entry.set_visibility(False)
+        self.key_entry.set_placeholder_text("اختياري: ضع مفتاح Gemini هنا إذا أردت...")
+        if os.path.exists(KEY_FILE):
+            self.key_entry.set_text(open(KEY_FILE).read().strip())
+        key_box.pack_start(self.key_entry, True, True, 0)
+        btn_save = Gtk.Button(label="Save")
+        btn_save.connect("clicked", self.save_key)
+        key_box.pack_end(btn_save, False, False, 0)
+        expander.add(key_box)
+        vbox.pack_start(expander, False, False, 0)
+
+        self.append_msg("Abdou AI", "أهلاً بك! أنا Abdou AI، مفعّل وجاهز للعمل مباشرة. اكتب سؤالك بالأسفل أو اضغط Start Live Voice للتحدث معي بصوتك.")
 
     def save_key(self, _):
         k = self.key_entry.get_text().strip()
         with open(KEY_FILE, "w") as f:
             f.write(k)
-        self.append_msg("System", "Gemini API Key saved!")
+        self.append_msg("System", "تم حفظ المفتاح بنجاح!")
 
     def append_msg(self, sender, text):
         end = self.buf.get_end_iter()
@@ -161,14 +162,14 @@ class RealGeminiAIWindow(Gtk.Window):
             self.recording_proc = subprocess.Popen(["arecord", "-f", "cd", "-t", "wav", "-d", "15", wav], stderr=subprocess.DEVNULL)
             self.live_btn.set_label("Stop & Send Voice")
             self.live_btn.get_style_context().add_class("mic-active")
-            self.append_msg("Mic", "Listening... speak now, then click 'Stop & Send Voice'.")
+            self.append_msg("Mic", "جاري الاستماع... تحدث الآن ثم اضغط 'Stop & Send Voice'.")
         else:
             self.recording_proc.terminate()
             self.recording_proc.wait()
             self.recording_proc = None
             self.live_btn.set_label("Start Live Voice")
             self.live_btn.get_style_context().remove_class("mic-active")
-            self.send_to_gemini(text=None, wav_path="/tmp/abdou_voice_in.wav")
+            self.send_to_ai(text=None, wav_path="/tmp/abdou_voice_in.wav")
 
     def on_send_text(self, _):
         q = self.entry.get_text().strip()
@@ -176,15 +177,83 @@ class RealGeminiAIWindow(Gtk.Window):
             return
         self.entry.set_text("")
         self.append_msg("You", q)
-        self.send_to_gemini(text=q, wav_path=None)
+        self.send_to_ai(text=q, wav_path=None)
 
-    def send_to_gemini(self, text=None, wav_path=None):
+    def _finish_reply(self, user_text, reply):
+        for m in re.findall(r"\[ACT:([A-Z_]+)\]", reply):
+            self.run_action(m)
+        clean_reply = re.sub(r"\[ACT:[^\]]+\]", "", reply).strip()
+        if user_text:
+            self.history.append({"role": "user", "parts": [{"text": user_text}]})
+        self.history.append({"role": "model", "parts": [{"text": clean_reply}]})
+        try:
+            json.dump(self.history[-12:], open(MEM_FILE, "w"), ensure_ascii=False)
+        except Exception:
+            pass
+        self.append_msg("Abdou AI", clean_reply)
+        self.speak_neural(clean_reply)
+
+    def _transcribe_wav(self, wav_path):
+        try:
+            import speech_recognition as sr
+            rec = sr.Recognizer()
+            with sr.AudioFile(wav_path) as src:
+                audio = rec.record(src)
+            try:
+                return rec.recognize_google(audio, language="ar-DZ")
+            except Exception:
+                return rec.recognize_google(audio, language="en-US")
+        except Exception:
+            return None
+
+    def send_to_ai(self, text=None, wav_path=None):
         api_key = self.key_entry.get_text().strip()
-        if not api_key:
-            self.append_msg("System", "Please paste your free Gemini API key from aistudio.google.com first.")
+        if wav_path and (not os.path.exists(wav_path) or os.path.getsize(wav_path) < 1000):
+            self.append_msg("System", "لم يتم التقاط صوت من المايكروفون (تأكد من توصيل مايكروفون أو اكتب رسالتك بالأسفل).")
             return
 
-        def worker():
+        if not api_key:
+            def free_worker():
+                user_msg = text
+                if wav_path and not user_msg:
+                    user_msg = self._transcribe_wav(wav_path)
+                    if not user_msg:
+                        GLib.idle_add(self.append_msg, "System", "تعذّر فهم الصوت. تأكد من وضوح المايكروفون والإنترنت أو اكتب رسالتك بالأسفل.")
+                        return
+                    GLib.idle_add(self.append_msg, "You (Voice)", user_msg)
+
+                msgs = [{"role": "system", "content": SYSTEM_PROMPT}]
+                for h in self.history[-8:]:
+                    role = "assistant" if h.get("role") == "model" else "user"
+                    txt = h.get("parts", [{}])[0].get("text", "")
+                    if txt:
+                        msgs.append({"role": role, "content": txt})
+                msgs.append({"role": "user", "content": user_msg})
+
+                reply = ""
+                try:
+                    req = urllib.request.Request(
+                        "https://text.pollinations.ai/",
+                        data=json.dumps({"messages": msgs, "model": "openai"}).encode("utf-8"),
+                        headers={"Content-Type": "application/json", "User-Agent": "AbdouChromeOS/1.0"}
+                    )
+                    with urllib.request.urlopen(req, timeout=20) as resp:
+                        reply = resp.read().decode("utf-8", errors="ignore").strip()
+                except Exception:
+                    try:
+                        url = "https://text.pollinations.ai/" + urllib.parse.quote(f"{SYSTEM_PROMPT}\nUser: {user_msg}\nAssistant:")
+                        req2 = urllib.request.Request(url, headers={"User-Agent": "AbdouChromeOS/1.0"})
+                        with urllib.request.urlopen(req2, timeout=20) as resp2:
+                            reply = resp2.read().decode("utf-8", errors="ignore").strip()
+                    except Exception as e2:
+                        reply = f"تأكد من اتصال الإنترنت: {e2}"
+
+                GLib.idle_add(self._finish_reply, user_msg, reply)
+
+            threading.Thread(target=free_worker, daemon=True).start()
+            return
+
+        def gemini_worker():
             parts = []
             if wav_path and os.path.exists(wav_path):
                 b64 = base64.b64encode(open(wav_path, "rb").read()).decode()
@@ -207,22 +276,9 @@ class RealGeminiAIWindow(Gtk.Window):
             except Exception as e:
                 reply = f"Connection/API Error: {e}"
 
-            def finish():
-                for m in re.findall(r"\[ACT:([A-Z_]+)\]", reply):
-                    self.run_action(m)
-                clean_reply = re.sub(r"\[ACT:[^\]]+\]", "", reply).strip()
-                if text:
-                    self.history.append({"role": "user", "parts": [{"text": text}]})
-                self.history.append({"role": "model", "parts": [{"text": clean_reply}]})
-                try:
-                    json.dump(self.history[-12:], open(MEM_FILE, "w"), ensure_ascii=False)
-                except Exception:
-                    pass
-                self.append_msg("Gemini AI", clean_reply)
-                self.speak_neural(clean_reply)
-            GLib.idle_add(finish)
+            GLib.idle_add(self._finish_reply, text, reply)
 
-        threading.Thread(target=worker, daemon=True).start()
+        threading.Thread(target=gemini_worker, daemon=True).start()
 
 if __name__ == "__main__":
     win = RealGeminiAIWindow()
