@@ -1,0 +1,32 @@
+name: Build Abdou ChromeOS ISO
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: 'Architecture (amd64 for 64-bit)'
+        required: true
+        default: 'amd64'
+        type: choice
+        options:
+          - amd64
+          - i386
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Abdou ChromeOS ISO
+        run: |
+          chmod +x build-abdou-os.sh
+          sudo ./build-abdou-os.sh "${{ inputs.arch }}"
+
+      - name: Upload Abdou ChromeOS ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: Abdou-OS-${{ inputs.arch }}-ISO
+          path: Abdou-OS-*.iso
+          retention-days: 14
