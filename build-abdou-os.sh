@@ -67,11 +67,11 @@ apt-get install -y --no-install-recommends \
   xorg xserver-xorg-video-all xserver-xorg-video-intel \
   pulseaudio pavucontrol alsa-utils \
   gvfs gvfs-backends gvfs-fuse mtp-tools udisks2 ntfs-3g dosfstools \
-  xfce4 xfce4-whiskermenu-plugin xfce4-power-manager xfce4-pulseaudio-plugin xfce4-xkb-plugin \
+  openbox feh wmctrl x11-utils xfce4 xfce4-whiskermenu-plugin xfce4-power-manager xfce4-pulseaudio-plugin xfce4-xkb-plugin \
   xfce4-notifyd lightdm lightdm-gtk-greeter \
-  chromium thunar thunar-volman xfce4-terminal xfce4-screenshooter xfce4-clipman file-roller p7zip-full unzip \
-  calamares calamares-settings-debian \
-  vlc mpv mousepad galculator ristretto simplescreenrecorder guvcview v4l-utils gparted fonts-noto-core papirus-icon-theme arc-theme \
+  chromium thunar thunar-volman xfce4-terminal xfce4-screenshooter xfce4-clipman scrot xdotool flatpak file-roller p7zip-full unzip \
+  rsync os-prober grub-pc \
+  vlc mpv ffmpeg mousepad galculator ristretto simplescreenrecorder guvcview v4l-utils gparted fonts-noto-core papirus-icon-theme arc-theme \
   python3 python3-gi python3-psutil gir1.2-gtk-3.0 \
   zram-tools tlp plymouth libnotify-bin espeak-ng mpg123 python3-pip neofetch curl ca-certificates
 
@@ -130,7 +130,8 @@ cat << 'LDM_EOF' > /etc/lightdm/lightdm.conf
 [Seat:*]
 autologin-user=abdou
 autologin-user-timeout=0
-user-session=xfce
+user-session=openbox
+display-setup-script=/usr/local/bin/abdou-force-res
 LDM_EOF
 
 cat << 'GREET_EOF' > /etc/lightdm/lightdm-gtk-greeter.conf
@@ -173,6 +174,9 @@ cp apps/abdou-notes.py "$WORK_DIR/chroot/usr/local/bin/abdou-notes"
 cp apps/abdou-search.py "$WORK_DIR/chroot/usr/local/bin/abdou-search"
 cp apps/abdou-clock.py "$WORK_DIR/chroot/usr/local/bin/abdou-clock"
 cp apps/abdou-boot-splash.py "$WORK_DIR/chroot/usr/local/bin/abdou-boot-splash"
+cp apps/abdou-installer.py "$WORK_DIR/chroot/usr/local/bin/abdou-installer"
+cp apps/abdou-force-res.sh "$WORK_DIR/chroot/usr/local/bin/abdou-force-res"
+cp apps/abdou-shell.py "$WORK_DIR/chroot/usr/local/bin/abdou-shell"
 chmod +x "$WORK_DIR/chroot/usr/local/bin/"abdou-*
 
 # Custom Abdou ChromeOS ASCII Logo for Terminal
@@ -300,7 +304,7 @@ DESK_EOF
 
 cat << 'DESK_EOF' > "$WORK_DIR/chroot/usr/share/applications/abdou-ai.desktop"
 [Desktop Entry]
-Name=Abdou AI Companion
+Name=J.A.R.V.I.S. (جارفيس)
 Exec=abdou-ai
 Icon=system-search
 Type=Application
@@ -419,11 +423,21 @@ DESK_EOF
 
 mkdir -p "$WORK_DIR/chroot/etc/X11/xorg.conf.d"
 cat << 'XORG_EOF' > "$WORK_DIR/chroot/etc/X11/xorg.conf.d/10-monitor.conf"
+Section "Monitor"
+    Identifier "Monitor0"
+    HorizSync 30.0 - 83.0
+    VertRefresh 56.0 - 75.0
+    Modeline "1280x1024_60.00" 109.00 1280 1368 1496 1712 1024 1027 1034 1063 -hsync +vsync
+    Option "PreferredMode" "1280x1024_60.00"
+EndSection
+
 Section "Screen"
     Identifier "Default Screen"
+    Monitor "Monitor0"
+    DefaultDepth 24
     SubSection "Display"
         Depth 24
-        Modes "1280x1024" "1024x768"
+        Modes "1280x1024_60.00" "1280x1024" "1024x768"
     EndSubSection
 EndSection
 XORG_EOF
@@ -587,7 +601,7 @@ cat << 'AUTO_EOF' > "$USER_HOME/.config/autostart/abdou-init.desktop"
 [Desktop Entry]
 Type=Application
 Name=Abdou ChromeOS Init
-Exec=sh -c "xrandr -s 1280x1024 2>/dev/null || true; xset led 3 & nm-applet & blueman-applet & xfce4-clipman & sleep 2 && pactl set-sink-mute @DEFAULT_SINK@ 0 && pactl set-sink-volume @DEFAULT_SINK@ 80% && aplay -q /usr/share/abdou-os/chime.wav"
+Exec=sh -c "/usr/local/bin/abdou-force-res & xset led 3 & nm-applet & blueman-applet & xfce4-clipman & sleep 2 && pactl set-sink-mute @DEFAULT_SINK@ 0 && pactl set-sink-volume @DEFAULT_SINK@ 80% && aplay -q /usr/share/abdou-os/chime.wav"
 X-GNOME-Autostart-enabled=true
 AUTO_EOF
 
@@ -599,6 +613,7 @@ cat << 'KEY_EOF' > "$USER_HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-ke
     <property name="custom" type="empty">
       <property name="Super_L" type="string" value="xfce4-popup-whiskermenu"/>
       <property name="&lt;Primary&gt;space" type="string" value="abdou-search"/>
+      <property name="&lt;Primary&gt;&lt;Alt&gt;j" type="string" value="abdou-ai"/>
       <property name="Print" type="string" value="xfce4-screenshooter -r"/>
       <property name="&lt;Primary&gt;&lt;Shift&gt;Escape" type="string" value="abdou-optimizer"/>
       <property name="&lt;Alt&gt;F4" type="string" value="xkill"/>
@@ -640,8 +655,8 @@ cp "$WORK_DIR/chroot/usr/share/applications/abdou-ai.desktop" "$USER_HOME/Deskto
 cp "$WORK_DIR/chroot/usr/share/applications/abdou-store.desktop" "$USER_HOME/Desktop/"
 cat << 'CAL_EOF' > "$USER_HOME/Desktop/install-abdou-chromeos.desktop"
 [Desktop Entry]
-Name=Install Abdou ChromeOS to Hard Disk
-Exec=sudo -E calamares
+Name=تثبيت Abdou ChromeOS (المثبّت الخاص)
+Exec=sudo -E abdou-installer
 Icon=drive-harddisk
 Type=Application
 Categories=System;
@@ -685,6 +700,112 @@ PLYS_EOF
 chroot "$WORK_DIR/chroot" plymouth-set-default-theme -R abdou-logo || true
 
 chroot "$WORK_DIR/chroot" update-desktop-database /usr/share/applications || true
+
+# Custom Abdou ChromeOS Shell (Openbox engine + abdou-shell + Quick Shade)
+mkdir -p "$USER_HOME/.config/openbox" "$USER_HOME/.themes/AbdouModern/openbox-3" "$USER_HOME/.config/gtk-3.0"
+cat << 'OB_AUTO' > "$USER_HOME/.config/openbox/autostart"
+/usr/local/bin/abdou-force-res &
+setxkbmap -layout us,ara -option grp:alt_shift_toggle &
+feh --bg-fill /usr/share/backgrounds/abdou-os.jpg &
+abdou-boot-splash &
+nm-applet &
+blueman-applet &
+xfce4-clipman &
+(sleep 1 && abdou-shell) &
+(sleep 2 && abdou-quick-shade) &
+(sleep 3 && abdou-welcome) &
+(sleep 2 && pactl set-sink-mute @DEFAULT_SINK@ 0 && pactl set-sink-volume @DEFAULT_SINK@ 80% && aplay -q /usr/share/abdou-os/chime.wav) &
+OB_AUTO
+chmod +x "$USER_HOME/.config/openbox/autostart"
+
+cat << 'OB_THEME' > "$USER_HOME/.themes/AbdouModern/openbox-3/themerc"
+window.active.title.bg: flat solid
+window.active.title.bg.color: #131417
+window.active.label.text.color: #e8eaed
+window.active.button.unpressed.image.color: #a8c7fa
+window.active.button.hover.bg: flat solid
+window.active.button.hover.bg.color: #2d3139
+window.active.border.color: #353942
+window.inactive.title.bg: flat solid
+window.inactive.title.bg.color: #181a1f
+window.inactive.label.text.color: #9aa0a6
+window.inactive.button.unpressed.image.color: #6b7280
+window.inactive.border.color: #22252b
+border.width: 1
+padding.width: 8
+padding.height: 5
+window.handle.width: 0
+window.client.padding.width: 0
+OB_THEME
+
+cat << 'OB_RC' > "$USER_HOME/.config/openbox/rc.xml"
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <theme>
+    <name>AbdouModern</name>
+    <titleLayout>NLIMC</titleLayout>
+  </theme>
+  <mouse>
+    <context name="Root">
+      <mousebind button="Right" action="Press"><action name="ShowMenu"><menu>root-menu</menu></action></mousebind>
+    </context>
+  </mouse>
+  <keyboard>
+    <keybind key="C-space"><action name="Execute"><command>abdou-search</command></action></keybind>
+    <keybind key="C-S-Escape"><action name="Execute"><command>abdou-optimizer</command></action></keybind>
+    <keybind key="C-A-j"><action name="Execute"><command>abdou-ai</command></action></keybind>
+    <keybind key="W-e"><action name="Execute"><command>thunar computer:///</command></action></keybind>
+    <keybind key="W-i"><action name="Execute"><command>abdou-control-center</command></action></keybind>
+    <keybind key="W-d"><action name="ToggleShowDesktop"/></keybind>
+    <keybind key="W-Left">
+      <action name="UnmaximizeFull"/>
+      <action name="MoveResizeTo"><x>0</x><y>0</y><width>50%</width><height>94%</height></action>
+    </keybind>
+    <keybind key="W-Right">
+      <action name="UnmaximizeFull"/>
+      <action name="MoveResizeTo"><x>-0</x><y>0</y><width>50%</width><height>94%</height></action>
+    </keybind>
+    <keybind key="W-Up"><action name="MaximizeFull"/></keybind>
+    <keybind key="W-Down"><action name="Iconify"/></keybind>
+    <keybind key="Print"><action name="Execute"><command>xfce4-screenshooter -r</command></action></keybind>
+    <keybind key="A-F4"><action name="Close"/></keybind>
+    <keybind key="A-Tab"><action name="NextWindow"/></keybind>
+  </keyboard>
+</openbox_config>
+OB_RC
+
+# 2. Custom Desktop Right-Click Menu (Openbox root-menu)
+cat << 'OB_MENU' > "$USER_HOME/.config/openbox/menu.xml"
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_menu xmlns="http://openbox.org/3.4/menu">
+  <menu id="root-menu" label="Abdou ChromeOS">
+    <item label="🌐 Chrome (المتصفح)"><action name="Execute"><command>chromium --no-first-run --enable-low-end-device-mode file:///usr/share/abdou-os/start.html</command></action></item>
+    <item label="📁 الملفات (C:/D:/F:)"><action name="Execute"><command>thunar computer:///</command></action></item>
+    <item label="🛒 متجر Abdou Store"><action name="Execute"><command>abdou-store</command></action></item>
+    <item label="⚡ J.A.R.V.I.S. (جارفيس)"><action name="Execute"><command>abdou-ai</command></action></item>
+    <item label="▶ YouTube HD Player"><action name="Execute"><command>abdou-youtube</command></action></item>
+    <separator/>
+    <item label="📝 الملاحظات السريعة"><action name="Execute"><command>abdou-notes</command></action></item>
+    <item label="⏱ الساعة والمؤقت"><action name="Execute"><command>abdou-clock</command></action></item>
+    <item label="📷 لقطة شاشة"><action name="Execute"><command>xfce4-screenshooter -r</command></action></item>
+    <item label="📊 مدير المهام"><action name="Execute"><command>abdou-optimizer</command></action></item>
+    <item label="⚙ الإعدادات"><action name="Execute"><command>abdou-control-center</command></action></item>
+    <item label="⌨ الطرفية (Terminal)"><action name="Execute"><command>xfce4-terminal</command></action></item>
+    <separator/>
+    <item label="💤 سكون"><action name="Execute"><command>systemctl suspend</command></action></item>
+    <item label="🔄 إعادة التشغيل"><action name="Execute"><command>systemctl reboot</command></action></item>
+    <item label="⏻ إيقاف التشغيل"><action name="Execute"><command>systemctl poweroff</command></action></item>
+  </menu>
+</openbox_menu>
+OB_MENU
+
+cat << 'GTK_INI' > "$USER_HOME/.config/gtk-3.0/settings.ini"
+[Settings]
+gtk-theme-name=Arc-Dark
+gtk-icon-theme-name=Tela-circle-blue-dark
+gtk-application-prefer-dark-theme=1
+GTK_INI
+
 chroot "$WORK_DIR/chroot" chown -R abdou:abdou /home/abdou
 
 echo "[6/6] Building SquashFS and Bootable ISO ($ISO_OUT)..."

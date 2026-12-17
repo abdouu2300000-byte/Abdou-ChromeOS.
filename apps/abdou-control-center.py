@@ -197,7 +197,7 @@ class PhoneSettingsWindow(Gtk.Window):
         p.pack_start(self._row_card("حفظ الملفات في وضع Live", "حفظ ملفاتك وشبكة الواي فاي عند إعادة التشغيل", btn_pers), False, False, 0)
 
         btn_inst = Gtk.Button(label="تثبيت النظام على القرص")
-        btn_inst.connect("clicked", lambda _: subprocess.Popen(["sudo", "-E", "calamares"]))
+        btn_inst.connect("clicked", lambda _: subprocess.Popen(["sudo", "-E", "abdou-installer"]))
         p.pack_start(self._row_card("التثبيت الدائم بجانب ويندوز", "تثبيت Abdou ChromeOS على القرص D:", btn_inst), False, False, 0)
         return p
 

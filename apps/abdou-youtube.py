@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import json
 import threading
 import subprocess
@@ -18,9 +19,9 @@ button:hover { background: #c2e7ff; }
 """
 
 QUALITIES = [
-    ("1080p HD (الأسرع والأكثر سلاسة)", "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best"),
+    ("720p HD (الأكثر سلاسة لجهازك)", "best[height<=720]/bestvideo[height<=720]+bestaudio/best"),
+    ("1080p Full HD", "best[height<=1080]/bestvideo[height<=1080]+bestaudio/best"),
     ("4K Ultra HD (2160p)", "bestvideo[height<=2160]+bestaudio/best[height<=2160]/best"),
-    ("720p (خفيف جداً)", "bestvideo[height<=720]+bestaudio/best[height<=720]/best"),
 ]
 
 class AbdouYouTube(Gtk.Window):
@@ -72,16 +73,41 @@ class AbdouYouTube(Gtk.Window):
         idx = self.q_combo.get_active()
         return QUALITIES[idx if idx >= 0 else 0][1]
 
+    def _ytdlp_path(self):
+        for p in ("/usr/local/bin/yt-dlp", "/usr/bin/yt-dlp", "yt-dlp"):
+            if p == "yt-dlp" or os.path.exists(p):
+                return p
+        return "yt-dlp"
+
     def play_url(self, url, title="YouTube"):
-        self.status.set_text(f"▶ جاري تشغيل: {title} ...")
-        subprocess.Popen([
-            "mpv",
-            "--force-window=immediate",
-            "--hwdec=auto",
-            "--cache=yes",
-            f"--ytdl-format={self._fmt()}",
-            url,
-        ])
+        self.status.set_text(f"⏳ جاري فتح الفيديو: {title} ...")
+        ytdlp = self._ytdlp_path()
+        fmt = self._fmt()
+
+        def worker():
+            try:
+                proc = subprocess.Popen(
+                    [
+                        "mpv",
+                        "--force-window=immediate",
+                        "--hwdec=no",
+                        "--vo=x11",
+                        "--cache=yes",
+                        f"--script-opts=ytdl_hook-ytdl_path={ytdlp}",
+                        f"--ytdl-format={fmt}",
+                        url,
+                    ],
+                    stderr=subprocess.PIPE,
+                )
+                GLib.idle_add(self.status.set_text, f"▶ يتم التشغيل الآن: {title}")
+                rc = proc.wait()
+                if rc != 0:
+                    err = proc.stderr.read().decode("utf-8", errors="ignore").strip()[-180:]
+                    GLib.idle_add(self.status.set_text, f"❌ تعذّر التشغيل ({rc}): {err or 'تأكد من الإنترنت أو جرّب يوتيوب العادي'}")
+            except Exception as e:
+                GLib.idle_add(self.status.set_text, f"❌ خطأ: {e}")
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def on_search(self, _):
         q = self.entry.get_text().strip()
@@ -100,7 +126,7 @@ class AbdouYouTube(Gtk.Window):
             items = []
             try:
                 out = subprocess.check_output(
-                    ["yt-dlp", f"ytsearch10:{q}", "--dump-json", "--flat-playlist", "--no-warnings"],
+                    [self._ytdlp_path(), f"ytsearch10:{q}", "--dump-json", "--flat-playlist", "--no-warnings"],
                     stderr=subprocess.DEVNULL,
                     timeout=20,
                 ).decode("utf-8", errors="ignore")

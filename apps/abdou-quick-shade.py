@@ -277,13 +277,35 @@ class ShadeWindow(Gtk.Window):
         self.refresh_state()
         screen = Gdk.Screen.get_default()
         sw = screen.get_width()
-        self.move((sw - 430) // 2, 0)
+        x = (sw - 430) // 2
+        self._anim_y = -380
+        self.move(x, self._anim_y)
         self.show_all()
         self.present()
 
+        def step_down():
+            self._anim_y = min(0, self._anim_y + 38)
+            self.move(x, self._anim_y)
+            return self._anim_y < 0
+
+        GLib.timeout_add(12, step_down)
+
     def hide_shade(self):
-        self.hide()
-        self.on_close_cb()
+        screen = Gdk.Screen.get_default()
+        sw = screen.get_width()
+        x = (sw - 430) // 2
+        self._anim_y = 0
+
+        def step_up():
+            self._anim_y -= 44
+            self.move(x, self._anim_y)
+            if self._anim_y <= -400:
+                self.hide()
+                self.on_close_cb()
+                return False
+            return True
+
+        GLib.timeout_add(12, step_up)
 
     def _on_key(self, _, ev):
         if ev.keyval == Gdk.KEY_Escape:
