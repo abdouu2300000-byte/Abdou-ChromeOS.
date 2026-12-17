@@ -24,7 +24,8 @@ CSS = b"""
 }
 .shelf-btn:hover { background-color: #2d3139; color: #ffffff; }
 .launcher-btn {
-    background: linear-gradient(135deg, #6366f1, #38bdf8);
+    background-color: #6366f1;
+    background-image: linear-gradient(135deg, #6366f1, #38bdf8);
     color: #ffffff;
     border: none;
     border-radius: 16px;
@@ -238,7 +239,7 @@ class AbdouShelf(Gtk.Window):
 
     def _place_bottom(self):
         sw = Gdk.Screen.get_default().get_width()
-        sh = Gdk.Screen.get_height()
+        sh = Gdk.Screen.get_default().get_height()
         w = min(sw - 24, 1120)
         self.resize(w, 52)
         self.move((sw - w) // 2, sh - 60)
@@ -303,7 +304,10 @@ class AbdouShelf(Gtk.Window):
 
 if __name__ == "__main__":
     prov = Gtk.CssProvider()
-    prov.load_from_data(CSS)
+    try:
+        prov.load_from_data(CSS)
+    except Exception:
+        pass
     Gtk.StyleContext.add_provider_for_screen(
         Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
     )

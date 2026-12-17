@@ -704,16 +704,17 @@ chroot "$WORK_DIR/chroot" update-desktop-database /usr/share/applications || tru
 # Custom Abdou ChromeOS Shell (Openbox engine + abdou-shell + Quick Shade)
 mkdir -p "$USER_HOME/.config/openbox" "$USER_HOME/.themes/AbdouModern/openbox-3" "$USER_HOME/.config/gtk-3.0"
 cat << 'OB_AUTO' > "$USER_HOME/.config/openbox/autostart"
+xsetroot -solid "#131417" &
 /usr/local/bin/abdou-force-res &
 setxkbmap -layout us,ara -option grp:alt_shift_toggle &
 feh --bg-fill /usr/share/backgrounds/abdou-os.jpg &
-abdou-boot-splash &
+abdou-boot-splash >/tmp/abdou-splash.log 2>&1 &
 nm-applet &
 blueman-applet &
 xfce4-clipman &
-(sleep 1 && abdou-shell) &
-(sleep 2 && abdou-quick-shade) &
-(sleep 3 && abdou-welcome) &
+(sleep 1 && /usr/local/bin/abdou-shell >/tmp/abdou-shell.log 2>&1) &
+(sleep 2 && /usr/local/bin/abdou-quick-shade >/tmp/abdou-shade.log 2>&1) &
+(sleep 3 && /usr/local/bin/abdou-welcome >/tmp/abdou-welcome.log 2>&1) &
 (sleep 2 && pactl set-sink-mute @DEFAULT_SINK@ 0 && pactl set-sink-volume @DEFAULT_SINK@ 80% && aplay -q /usr/share/abdou-os/chime.wav) &
 OB_AUTO
 chmod +x "$USER_HOME/.config/openbox/autostart"
